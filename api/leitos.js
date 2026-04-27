@@ -1,12 +1,6 @@
-const API_URL = "https://elasticnes.saude.gov.br/leitos/_search";
-const MAX_RESULTS = 10000;
+const ELASTICNES_URL = "https://elasticnes.saude.gov.br/kibana/internal/bsearch?compress=true";
 
 module.exports = async function handler(request, response) {
-  if (request.method !== "GET") {
-    response.setHeader("Allow", "GET");
-    return response.status(405).json({ error: "Metodo nao permitido." });
-  }
-
   const city = String(request.query.cidade || "").trim();
 
   if (!city) {
@@ -14,41 +8,72 @@ module.exports = async function handler(request, response) {
   }
 
   try {
-    const url = new URL(API_URL);
-    url.searchParams.set("source_content_type", "application/json");
-    url.searchParams.set(
-      "source",
-      JSON.stringify({
-        size: MAX_RESULTS,
-        track_total_hits: true,
-        query: {
-          query_string: {
-            query: escapeElasticQuery(city),
-            default_operator: "AND"
+    const payload = {
+      batch: [
+        {
+          request: {
+            params: {
+              index: "cnes-leitosh*",
+              body: {
+                size: 10000,
+                sort: [{ "COMPETÊNCIA": { order: "desc", unmapped_type: "boolean" } }],
+                fields: [{ field: "*", include_unmapped: "true" }],
+                script_fields: {},
+                stored_fields: ["*"],
+                runtime_mappings: {},
+                _source: false,
+                query: {
+                  bool: {
+                    must: [],
+                    filter: [
+                      { match_phrase: { "STATUS DO ESTABELECIMENTO.keyword": "ATIVO" } },
+                      { match_phrase: { "NOME DO MUNICÍPIO.keyword": city.toUpperCase() } },
+                      { exists: { field: "CÓDIGO DO MUNICÍPIO.keyword" } },
+                      {
+                        range: {
+                          "COMPETÊNCIA": {
+                            format: "strict_date_optional_time",
+                            gte: "2016-01-01T00:00:00.000Z",
+                            lte: "now"
+                          }
+                        }
+                      }
+                    ],
+                    should: [],
+                    must_not: []
+                  }
+                }
+              },
+              preference: Date.now()
+            }
+          },
+          options: {
+            strategy: "ese",
+            isSearchStored: false
           }
         }
-      })
-    );
+      ]
+    };
 
-    const elasticResponse = await fetch(url.toString(), {
-      method: "GET",
+    const elasticResponse = await fetch(ELASTICNES_URL, {
+      method: "POST",
       headers: {
-        accept: "application/json"
-      }
+        "content-type": "application/json",
+        "kbn-xsrf": "true"
+      },
+      body: JSON.stringify(payload)
     });
 
+    const text = await elasticResponse.text();
+
     if (!elasticResponse.ok) {
-      const detail = await elasticResponse.text();
       return response.status(elasticResponse.status).json({
         error: "Falha ao consultar o ElastiCNES.",
-        detail
+        detail: text.slice(0, 1000)
       });
     }
 
-    const data = await elasticResponse.json();
-    const rows = (data.hits && data.hits.hits ? data.hits.hits : []).map(function (hit) {
-      return hit._source || {};
-    });
+    const rows = extractRows(text);
 
     return response.status(200).json({ rows });
   } catch (error) {
@@ -59,6 +84,58 @@ module.exports = async function handler(request, response) {
   }
 };
 
-function escapeElasticQuery(value) {
-  return String(value).replace(/[+\-=&|><!(){}\[\]^"~*?:\\/]/g, "\\$&");
+function extractRows(text) {
+  const jsonItems = [];
+
+  try {
+    jsonItems.push(JSON.parse(text));
+  } catch {
+    for (const line of text.split(/\r?\n/).filter(Boolean)) {
+      try {
+        jsonItems.push(JSON.parse(line));
+      } catch {}
+    }
+  }
+
+  const hits = [];
+  for (const item of jsonItems) {
+    collectHits(item, hits);
+  }
+
+  return hits.map(hitToRow);
+}
+
+function collectHits(value, hits) {
+  if (!value || typeof value !== "object") return;
+
+  if (Array.isArray(value)) {
+    value.forEach(item => collectHits(item, hits));
+    return;
+  }
+
+  if (Array.isArray(value.hits)) {
+    for (const hit of value.hits) {
+      if (hit && (hit.fields || hit._source)) hits.push(hit);
+    }
+  }
+
+  for (const child of Object.values(value)) {
+    collectHits(child, hits);
+  }
+}
+
+function hitToRow(hit) {
+  const row = {};
+
+  if (hit._source) {
+    Object.assign(row, hit._source);
+  }
+
+  if (hit.fields) {
+    for (const [key, value] of Object.entries(hit.fields)) {
+      row[key] = Array.isArray(value) ? value[0] : value;
+    }
+  }
+
+  return row;
 }
