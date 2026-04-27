@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Leitos por Cidade</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="page-shell">
+      <section class="search-panel" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">ElastiCNES / Ministério da Saúde</p>
+          <h1 id="page-title">Leitos por cidade</h1>
+          <p class="intro">
+            Digite o nome de uma cidade brasileira para consultar o total de
+            leitos existentes cadastrado no painel público de leitos do CNES.
+          </p>
+        </div>
+
+        <form id="city-form" class="search-form">
+          <label for="city-input">Nome da cidade</label>
+          <div class="input-row">
+            <input
+              id="city-input"
+              name="city"
+              type="search"
+              autocomplete="address-level2"
+              placeholder="Ex.: Recife"
+              required
+            />
+            <button type="submit" id="search-button">Buscar</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="result-panel" aria-live="polite">
+        <div id="status" class="status">Informe uma cidade para iniciar.</div>
+
+        <div id="result" class="result hidden">
+          <article class="metric-card">
+            <span class="label">Cidade</span>
+            <strong id="result-city">-</strong>
+          </article>
+          <article class="metric-card">
+            <span class="label">Leitos existentes</span>
+            <strong id="result-beds">-</strong>
+          </article>
+          <article class="metric-card">
+            <span class="label">Leitos SUS</span>
+            <strong id="result-sus">-</strong>
+          </article>
+          <article class="metric-card">
+            <span class="label">Hospitais existentes</span>
+            <strong id="result-hospitals">-</strong>
+          </article>
+          <article class="metric-card">
+            <span class="label">Competência</span>
+            <strong id="result-period">-</strong>
+          </article>
+        </div>
+
+        <div id="chart-panel" class="chart-panel hidden">
+          <div class="chart-heading">
+            <h2>Evolução de leitos privados por ano</h2>
+            <span id="chart-note">-</span>
+          </div>
+          <div id="chart" class="chart" aria-label="Grafico de leitos privados por ano"></div>
+        </div>
+
+        <div id="matches" class="matches hidden">
+          <h2>Municípios encontrados</h2>
+          <ul id="matches-list"></ul>
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

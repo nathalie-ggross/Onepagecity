@@ -1,0 +1,9 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/api/leitos",
+      "destination": "/api/leitos.js"
+    }
+  ]
+}
