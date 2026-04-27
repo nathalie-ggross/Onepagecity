@@ -27,7 +27,18 @@ module.exports = async function handler(request, response) {
                     must: [],
                     filter: [
                       { match_phrase: { "STATUS DO ESTABELECIMENTO.keyword": "ATIVO" } },
-                      { match_phrase: { "NOME DO MUNICÍPIO.keyword": city.toUpperCase() } },
+                      {
+                        bool: {
+                          should: [
+                            { match_phrase: { "NOME DO MUNICÍPIO": city } },
+                            { match_phrase: { "NOME DO MUNICÍPIO.keyword": city.toUpperCase() } },
+                            { match_phrase: { "MUNICÍPIO": city } },
+                            { match_phrase: { "MUNICÍPIO.keyword": city.toUpperCase() } },
+                            { query_string: { query: `"${escapeQueryString(city)}"`, fields: ["*"] } }
+                          ],
+                          minimum_should_match: 1
+                        }
+                      },
                       { exists: { field: "CÓDIGO DO MUNICÍPIO.keyword" } },
                       {
                         range: {
@@ -109,13 +120,17 @@ function collectHits(value, hits) {
   if (!value || typeof value !== "object") return;
 
   if (Array.isArray(value)) {
-    value.forEach(item => collectHits(item, hits));
+    value.forEach(function (item) {
+      collectHits(item, hits);
+    });
     return;
   }
 
   if (Array.isArray(value.hits)) {
     for (const hit of value.hits) {
-      if (hit && (hit.fields || hit._source)) hits.push(hit);
+      if (hit && (hit.fields || hit._source)) {
+        hits.push(hit);
+      }
     }
   }
 
@@ -132,10 +147,15 @@ function hitToRow(hit) {
   }
 
   if (hit.fields) {
-    for (const [key, value] of Object.entries(hit.fields)) {
+    for (const key of Object.keys(hit.fields)) {
+      const value = hit.fields[key];
       row[key] = Array.isArray(value) ? value[0] : value;
     }
   }
 
   return row;
+}
+
+function escapeQueryString(value) {
+  return String(value).replace(/[+\-=&|><!(){}\[\]^"~*?:\\/]/g, "\\$&");
 }
