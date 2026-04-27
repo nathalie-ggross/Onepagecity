@@ -14,23 +14,27 @@ module.exports = async function handler(request, response) {
   }
 
   try {
-    const body = {
-      size: MAX_RESULTS,
-      track_total_hits: true,
-      query: {
-        query_string: {
-          query: escapeElasticQuery(city),
-          default_operator: "AND"
+    const url = new URL(API_URL);
+    url.searchParams.set("source_content_type", "application/json");
+    url.searchParams.set(
+      "source",
+      JSON.stringify({
+        size: MAX_RESULTS,
+        track_total_hits: true,
+        query: {
+          query_string: {
+            query: escapeElasticQuery(city),
+            default_operator: "AND"
+          }
         }
-      }
-    };
+      })
+    );
 
-    const elasticResponse = await fetch(API_URL, {
-      method: "POST",
+    const elasticResponse = await fetch(url.toString(), {
+      method: "GET",
       headers: {
-        "content-type": "application/json"
-      },
-      body: JSON.stringify(body)
+        accept: "application/json"
+      }
     });
 
     if (!elasticResponse.ok) {
